@@ -1,3 +1,24 @@
+/* ==========================================================================
+   EMAILJS KEYS: EDIT ONLY THIS BLOCK
+   --------------------------------------------------------------------------
+   publicKey  -> EmailJS Dashboard > Account > General > Public Key
+   serviceId  -> EmailJS Dashboard > Email Services > your service > Service ID
+   templateId -> EmailJS Dashboard > Email Templates > your template > Template ID
+
+   Both forms (Article Submission + Contact) use the SAME service and template.
+   ========================================================================== */
+const EMAILJS_CONFIG = {
+  publicKey: "dKjsU02qSR17WwqE7",
+  serviceId: "service_fzj8k2v",
+  templateId: "template_fof1o2e",
+};
+
+// Maximum attachment size in MB. Free EmailJS plans allow about 2MB total,
+// so raise this only if your plan allows larger attachments.
+// (If you change it, also update the "Max 2MB" badge text in index.html.)
+const MAX_FILE_MB = 2;
+/* ========================================================================== */
+
 document.addEventListener("DOMContentLoaded", () => {
   // Elements
   const header = document.querySelector(".site-header");
@@ -28,35 +49,24 @@ document.addEventListener("DOMContentLoaded", () => {
   let attachedFile = null;
 
   // ==========================================================================
-  // EmailJS Configuration & Initialization
+  // EmailJS initialisation
   // ==========================================================================
-  const EMAILJS_CONFIG = {
-    // API Public Key provided by user
-    publicKey: "dKjsU02qSR17WwqE7",
-    // Service ID from EmailJS Dashboard (Email Services)
-    serviceId: "service_fzj8k2v",
-    // Template ID from EmailJS Dashboard (Email Templates)
-    templateId: "template_fof1o2e",
-    // Optional contact form configuration
-    contactServiceId: "",
-    contactTemplateId: "",
-  };
-
-  // Initialize EmailJS SDK
   if (typeof emailjs !== "undefined") {
-    emailjs.init({
-      publicKey: EMAILJS_CONFIG.publicKey,
-    });
+    emailjs.init({ publicKey: EMAILJS_CONFIG.publicKey });
   } else {
-    console.warn("EmailJS SDK script not found. Make sure email.min.js CDN is loaded.");
+    console.warn("EmailJS SDK not found. Check that the email.min.js script tag loads before script.js.");
   }
 
-  // Year in Footer
-  if (year) {
-    year.textContent = new Date().getFullYear();
+  // Sets the value of a hidden field inside a form (fields exist in index.html)
+  function setField(form, name, value) {
+    const input = form.querySelector(`input[type="hidden"][name="${name}"]`);
+    if (input) input.value = value;
   }
 
-  // Mobile Navigation
+  // Footer year
+  if (year) year.textContent = new Date().getFullYear();
+
+  // Mobile navigation
   toggle?.addEventListener("click", () => {
     const open = nav.classList.toggle("is-open");
     toggle.setAttribute("aria-expanded", String(open));
@@ -70,7 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Smooth Scroll Transitions on Scrolling Downwards (IntersectionObserver)
+  // Reveal-on-scroll animations
   const revealElements = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window) {
     const revealObserver = new IntersectionObserver(
@@ -82,44 +92,31 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         });
       },
-      {
-        threshold: 0.08,
-        rootMargin: "0px 0px -40px 0px",
-      }
+      { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
     );
-
     revealElements.forEach((el) => revealObserver.observe(el));
   } else {
-    // Fallback for older browsers
     revealElements.forEach((el) => el.classList.add("is-visible"));
   }
 
-  // Window Scroll: Header elevation & Back to Top button
-  window.addEventListener("scroll", () => {
-    const currentScrollY = window.scrollY;
+  // Header shadow + back-to-top button
+  window.addEventListener(
+    "scroll",
+    () => {
+      const y = window.scrollY;
+      if (header) header.style.boxShadow = y > 12 ? "0 10px 30px rgba(0,0,0,0.22)" : "none";
+      if (backToTopBtn) backToTopBtn.classList.toggle("is-shown", y > 320);
+    },
+    { passive: true }
+  );
 
-    if (header) {
-      header.style.boxShadow = currentScrollY > 12 ? "0 10px 30px rgba(0,0,0,0.22)" : "none";
-    }
-
-    if (backToTopBtn) {
-      if (currentScrollY > 320) {
-        backToTopBtn.classList.add("is-shown");
-      } else {
-        backToTopBtn.classList.remove("is-shown");
-      }
-    }
-  }, { passive: true });
-
-  // Back to Top button click
   backToTopBtn?.addEventListener("click", () => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  // Contact Form Submission
+  // ==========================================================================
+  // CONTACT FORM  ->  EmailJS
+  // ==========================================================================
   contactForm?.addEventListener("submit", (event) => {
     event.preventDefault();
     contactStatus.className = "form-status";
@@ -132,89 +129,109 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const formData = new FormData(contactForm);
-    const name = formData.get("name") || "there";
-    const inquiryType = formData.get("inquiryType") || "General Enquiry";
-    const subject = formData.get("subject") || "your inquiry";
-
-    // If EmailJS contact template credentials are provided, send via EmailJS
-    if (
-      typeof emailjs !== "undefined" &&
-      EMAILJS_CONFIG.contactServiceId &&
-      EMAILJS_CONFIG.contactTemplateId
-    ) {
-      const submitBtn = contactForm.querySelector('button[type="submit"]');
-      const originalText = submitBtn ? submitBtn.innerHTML : "Send message";
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.style.opacity = "0.75";
-      }
-
-      emailjs
-        .sendForm(
-          EMAILJS_CONFIG.contactServiceId,
-          EMAILJS_CONFIG.contactTemplateId,
-          contactForm,
-          EMAILJS_CONFIG.publicKey
-        )
-        .then(() => {
-          contactStatus.classList.add("is-success");
-          contactStatus.innerHTML = `✓ <strong>Inquiry sent successfully!</strong><br />Thank you, ${name}. Your message regarding <em>"${inquiryType}: ${subject}"</em> has been received by the Axis Cooperation Secretariat. We will get back to you shortly.`;
-          contactForm.reset();
-        })
-        .catch((error) => {
-          console.error("EmailJS contact form error:", error);
-          contactStatus.classList.add("is-error");
-          contactStatus.textContent = "Could not transmit inquiry via EmailJS. Please try again or contact the secretariat directly.";
-        })
-        .finally(() => {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.style.opacity = "1";
-            submitBtn.innerHTML = originalText;
-          }
-        });
-    } else {
-      contactStatus.classList.add("is-success");
-      contactStatus.innerHTML = `✓ <strong>Inquiry sent successfully!</strong><br />Thank you, ${name}. Your message regarding <em>"${inquiryType}: ${subject}"</em> has been received by the Axis Cooperation Secretariat. We will get back to you shortly.`;
-      contactForm.reset();
+    if (typeof emailjs === "undefined") {
+      contactStatus.classList.add("is-error");
+      contactStatus.textContent = "Email service unavailable. Please check your connection and reload the page.";
+      return;
     }
+
+    const fd = new FormData(contactForm);
+    const name = fd.get("name");
+    const inquiryType = fd.get("inquiryType");
+    const subject = fd.get("subject");
+
+    // Shared template fields
+    setField(contactForm, "form_type", "Contact Form");
+    setField(contactForm, "from_name", name);
+    setField(contactForm, "reply_to", fd.get("email"));
+    setField(contactForm, "email_subject", `${inquiryType}: ${subject}`);
+    setField(
+      contactForm,
+      "details",
+      [
+        `Inquiry type: ${inquiryType}`,
+        `Name: ${name}`,
+        `Institution: ${fd.get("institution")}`,
+        `Email: ${fd.get("email")}`,
+        `Phone: ${fd.get("phone") || "Not provided"}`,
+        `Subject: ${subject}`,
+        ``,
+        `Message:`,
+        `${fd.get("message")}`,
+      ].join("\n")
+    );
+
+    const submitBtn = contactForm.querySelector('button[type="submit"]');
+    const originalText = submitBtn ? submitBtn.innerHTML : "Send message";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.style.opacity = "0.75";
+    }
+
+    emailjs
+      .sendForm(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, contactForm)
+      .then(() => {
+        contactStatus.classList.add("is-success");
+        contactStatus.innerHTML = `✓ <strong>Inquiry sent successfully!</strong><br />Thank you, ${escapeHtml(name)}. Your message regarding <em>"${escapeHtml(inquiryType)}: ${escapeHtml(subject)}"</em> has been received by the Axis Cooperation Secretariat. We will get back to you shortly.`;
+        contactForm.reset();
+      })
+      .catch((error) => {
+        console.error("EmailJS contact form error:", error);
+        contactStatus.classList.add("is-error");
+        contactStatus.textContent =
+          "Could not send your inquiry. Please try again or contact the secretariat directly.";
+      })
+      .finally(() => {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.style.opacity = "1";
+          submitBtn.innerHTML = originalText;
+        }
+      });
   });
 
-  // Format File Size
+  // Escape user text before inserting into innerHTML
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[c]));
+  }
+
+  // ==========================================================================
+  // FILE UPLOAD HELPERS
+  // ==========================================================================
   function formatBytes(bytes, decimals = 1) {
     if (bytes === 0) return "0 Bytes";
     const k = 1024;
-    const dm = decimals < 0 ? 0 : decimals;
     const sizes = ["Bytes", "KB", "MB", "GB"];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i];
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(decimals)) + " " + sizes[i];
   }
 
-  // Handle Selected File
   function handleFile(file) {
     if (!file) return;
 
-    // Check size limit: 25MB
-    const maxSizeBytes = 25 * 1024 * 1024;
+    const maxSizeBytes = MAX_FILE_MB * 1024 * 1024;
     if (file.size > maxSizeBytes) {
-      alert("File is too large. The maximum permitted attachment size is 25MB.");
+      alert(`File is too large. The maximum permitted attachment size is ${MAX_FILE_MB}MB.`);
       resetAttachment();
       return;
     }
 
-    // Allowed extensions
     const validExtensions = [".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg"];
-    const fileName = file.name.toLowerCase();
-    const isValid = validExtensions.some((ext) => fileName.endsWith(ext));
-
-    if (!isValid) {
+    const lowerName = file.name.toLowerCase();
+    if (!validExtensions.some((ext) => lowerName.endsWith(ext))) {
       alert("Unsupported file format. Please upload a PDF, Word document (.docx, .doc), or image (.png, .jpg).");
       resetAttachment();
       return;
     }
 
     attachedFile = file;
+
     // Keep fileInput.files in sync for drag-and-drop so EmailJS includes the attachment
     if (fileInput && (!fileInput.files || fileInput.files[0] !== file)) {
       try {
@@ -222,25 +239,22 @@ document.addEventListener("DOMContentLoaded", () => {
         dt.items.add(file);
         fileInput.files = dt.files;
       } catch (err) {
-        // Fallback for environments with strict file input restrictions
+        // Some browsers restrict this; click-to-select still works
       }
     }
+
     fileNameEl.textContent = file.name;
     fileSizeEl.textContent = formatBytes(file.size);
     filePreview.classList.add("is-active");
   }
 
-  // Reset Attachment
   function resetAttachment() {
     attachedFile = null;
     if (fileInput) fileInput.value = "";
     if (filePreview) filePreview.classList.remove("is-active");
   }
 
-  // Dropzone Interaction
-  dropzone?.addEventListener("click", () => {
-    fileInput?.click();
-  });
+  dropzone?.addEventListener("click", () => fileInput?.click());
 
   dropzone?.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -250,22 +264,19 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   fileInput?.addEventListener("change", (e) => {
-    if (e.target.files && e.target.files[0]) {
-      handleFile(e.target.files[0]);
-    }
+    if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
   });
 
-  // Drag and Drop Events
-  ["dragenter", "dragover"].forEach((eventName) => {
-    dropzone?.addEventListener(eventName, (e) => {
+  ["dragenter", "dragover"].forEach((evt) => {
+    dropzone?.addEventListener(evt, (e) => {
       e.preventDefault();
       e.stopPropagation();
       dropzone.classList.add("is-dragover");
     });
   });
 
-  ["dragleave", "drop"].forEach((eventName) => {
-    dropzone?.addEventListener(eventName, (e) => {
+  ["dragleave", "drop"].forEach((evt) => {
+    dropzone?.addEventListener(evt, (e) => {
       e.preventDefault();
       e.stopPropagation();
       dropzone.classList.remove("is-dragover");
@@ -274,18 +285,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   dropzone?.addEventListener("drop", (e) => {
     const dt = e.dataTransfer;
-    if (dt && dt.files && dt.files[0]) {
-      handleFile(dt.files[0]);
-    }
+    if (dt && dt.files && dt.files[0]) handleFile(dt.files[0]);
   });
 
-  // Remove File Button
   removeFileBtn?.addEventListener("click", (e) => {
     e.stopPropagation();
     resetAttachment();
   });
 
-  // Summary Word Counter
+  // Summary word counter
   summaryInput?.addEventListener("input", () => {
     const text = summaryInput.value.trim();
     const count = text ? text.split(/\s+/).filter(Boolean).length : 0;
@@ -303,14 +311,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Article Submission Form Handler
+  // ==========================================================================
+  // ARTICLE SUBMISSION FORM  ->  EmailJS
+  // ==========================================================================
   submissionForm?.addEventListener("submit", (e) => {
     e.preventDefault();
 
     submissionStatus.className = "submission-status";
     submissionStatus.textContent = "";
 
-    // Validate standard fields
     if (!submissionForm.checkValidity()) {
       submissionStatus.classList.add("is-error");
       submissionStatus.textContent = "Please fill in all required fields marked with an asterisk (*).";
@@ -318,16 +327,23 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // Validate attachment
     if (!attachedFile) {
       submissionStatus.classList.add("is-error");
-      submissionStatus.textContent = "Please upload your project attachment (PDF, Word document, or image) before submitting.";
+      submissionStatus.textContent =
+        "Please upload your project attachment (PDF, Word document, or image) before submitting.";
       dropzone.scrollIntoView({ behavior: "smooth", block: "center" });
       dropzone.focus();
       return;
     }
 
-    // Submission animation state
+    if (typeof emailjs === "undefined") {
+      submissionStatus.classList.add("is-error");
+      submissionStatus.innerHTML =
+        "✕ <strong>Submission service unavailable</strong><br />Could not connect to the EmailJS service. Please make sure you are online and reload the page.";
+      return;
+    }
+
+    // Button loading state
     const originalBtnText = submitArticleBtn.innerHTML;
     submitArticleBtn.disabled = true;
     submitArticleBtn.style.opacity = "0.75";
@@ -336,39 +352,47 @@ document.addEventListener("DOMContentLoaded", () => {
       Submitting article and attachment...
     `;
 
-    const refId = "AXIS-SIM-" + Math.floor(100000 + Math.random() * 900000);
-    if (subRefIdInput) subRefIdInput.value = refId;
-    if (subDateInput) subDateInput.value = new Date().toLocaleString();
+    // Reference ID + date
+    const refId = "AXIS-" + Math.floor(100000 + Math.random() * 900000);
+    setField(submissionForm, "reference_id", refId);
+    setField(submissionForm, "submission_date", new Date().toLocaleString());
 
-    // Verify SDK availability
-    if (typeof emailjs === "undefined") {
-      submissionStatus.classList.add("is-error");
-      submissionStatus.innerHTML = `
-        ✕ <strong>Submission service unavailable</strong><br />
-        Could not connect to the EmailJS service. Please ensure you are online and reload the page.
-      `;
-      submitArticleBtn.disabled = false;
-      submitArticleBtn.style.opacity = "1";
-      submitArticleBtn.innerHTML = originalBtnText;
-      submissionStatus.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      return;
-    }
+    // Shared template fields
+    const fd = new FormData(submissionForm);
+    setField(submissionForm, "form_type", "Article Submission");
+    setField(submissionForm, "from_name", fd.get("studentName"));
+    setField(submissionForm, "reply_to", fd.get("contactEmail"));
+    setField(submissionForm, "email_subject", `Article: ${fd.get("articleTitle")}`);
+    setField(
+      submissionForm,
+      "details",
+      [
+        `Reference ID: ${refId}`,
+        `Student author(s): ${fd.get("studentName")}`,
+        `Class: ${fd.get("classLevel")}`,
+        `School: ${fd.get("schoolName")}`,
+        `Teacher: ${fd.get("teacherName")}`,
+        `Email: ${fd.get("contactEmail")}`,
+        `Phone: ${fd.get("contactPhone")}`,
+        `Title: ${fd.get("articleTitle")}`,
+        `Category: ${fd.get("category")}`,
+        ``,
+        `Summary:`,
+        `${fd.get("summary")}`,
+      ].join("\n")
+    );
+
+    const sentFileName = attachedFile.name;
 
     emailjs
-      .sendForm(
-        EMAILJS_CONFIG.serviceId,
-        EMAILJS_CONFIG.templateId,
-        submissionForm,
-        EMAILJS_CONFIG.publicKey
-      )
+      .sendForm(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, submissionForm)
       .then(() => {
         submissionStatus.classList.add("is-success");
         submissionStatus.innerHTML = `
           ✓ <strong>Submission Successful!</strong><br />
-          Thank you. Your article and attachment (<em>${attachedFile ? attachedFile.name : ""}</em>) have been securely sent via EmailJS to the Sunrise Innovation Magazine Editorial Secretariat.<br />
+          Thank you. Your article and attachment (<em>${escapeHtml(sentFileName)}</em>) have been sent to the Sunrise Innovation Magazine Editorial Secretariat.<br />
           <strong>Tracking Reference ID: ${refId}</strong>. We will review your entry and contact your guiding teacher shortly.
         `;
-
         submissionForm.reset();
         resetAttachment();
         if (wordCountBadge) {
@@ -385,21 +409,9 @@ document.addEventListener("DOMContentLoaded", () => {
           error?.message ||
           (typeof error === "string" ? error : "An error occurred during transmission.");
 
-        let helperNote = "";
-        if (
-          String(errorDetail).toLowerCase().includes("service id") ||
-          String(errorDetail).toLowerCase().includes("template id") ||
-          EMAILJS_CONFIG.serviceId === "service_sunrise"
-        ) {
-          helperNote = `<div style="margin-top: 8px; font-size: 0.85rem; font-weight: normal; background: rgba(0,0,0,0.05); padding: 8px 10px; border-radius: 6px;">
-            <strong>Setup check:</strong> Please ensure your Service ID (<code>${EMAILJS_CONFIG.serviceId}</code>) and Template ID (<code>${EMAILJS_CONFIG.templateId}</code>) in <code>script.js</code> match your account in <a href="https://dashboard.emailjs.com" target="_blank" rel="noopener" style="text-decoration: underline; color: inherit;">EmailJS Dashboard</a>.
-          </div>`;
-        }
-
         submissionStatus.innerHTML = `
           ✕ <strong>Submission could not be completed</strong><br />
-          ${errorDetail}
-          ${helperNote}
+          ${escapeHtml(errorDetail)}
           <div style="margin-top: 6px; font-size: 0.82rem; font-weight: normal; opacity: 0.85;">
             Tracking Reference: ${refId}
           </div>
